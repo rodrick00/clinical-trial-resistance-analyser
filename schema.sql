@@ -107,3 +107,86 @@ VALUES
 (7,8,3,'GI upset','2026-01-26'),
 (8,9,2,'Photosensitivity','2026-04-03');
 
+-- Expansion (Oct 14): 12 more patients (IDs 11-22)
+INSERT INTO "patients" ("patient_id","name","age", "condition")
+VALUES
+(11,'Tarak Mehta',52,'Pneumonia'),
+(12,'Neha Bora',31,'Urinary Tract Infection'),
+(13,'Imran Khan',64,'Bloodstream Infection'),
+(14,'Anaya Desai',18,'Skin and Soft Tissue Infection'),
+(15,'Vikram Rao',40,'Sepsis'),
+(16,'Meena Iyer',39,'Urinary Tract Infection'),
+(17,'Sanjay Patel',75,'Endocarditis'),
+(18,'Fatima Shaikh',23,'Wound Infection'),
+(19,'Rohan Joshi',44,'Osteomyelitis'),
+(20,'Divya Nair',35,'Bronchitis'),
+(21,'Hardeep Singh',59,'Pneumonia'),
+(22,'Isha Verma',28,'Bloodstream Infection');
+
+-- Expansion (Oct 14): 3 more drugs (IDs 6-8) so all 5 target bacteria are covered
+INSERT INTO "drugs" ("drug_id", "name", "class", "target_bacteria")
+VALUES
+(6,'Vancomycin','Glycopeptide','Staphylococcus aureus'),
+(7,'Meropenem','Carbapenem','Klebsiella pneumoniae'),
+(8,'Linezolid','Oxazolidinone','Enterococcus faecium');
+
+-- Expansion (Oct 14): 34 more outcomes (IDs 33-66)
+INSERT INTO "outcomes" ("outcome_id", "patient_id", "drug_id", "date_administered", "zone_mm", "mic_value", "result")
+VALUES
+(33,11,3,'2026-04-05',11,22,'Resistant'),
+(34,11,7,'2026-04-15',23,1,'Susceptible'),
+(35,12,2,'2026-04-08',9,40,'Resistant'),
+(36,12,7,'2026-04-12',21,2,'Susceptible'),
+(37,13,6,'2026-04-10',NULL,16,'Resistant'),
+(38,13,8,'2026-04-22',24,1,'Susceptible'),
+(39,13,5,'2026-05-02',10,34,'Resistant'),
+(40,14,6,'2026-04-18',NULL,1,'Susceptible'),
+(41,14,1,'2026-05-01',20,2,'Susceptible'),
+(42,15,4,'2026-04-20',8,52,'Resistant'),
+(43,15,7,'2026-04-24',22,1,'Susceptible'),
+(44,15,2,'2026-05-15',14,12,'Intermediate'),
+(45,16,2,'2026-04-22',10,30,'Resistant'),
+(46,16,8,'2026-07-05',24,1,'Susceptible'),
+(47,17,6,'2026-05-03',NULL,2,'Susceptible'),
+(48,17,8,'2026-05-10',25,1,'Susceptible'),
+(49,17,5,'2026-05-20',16,11,'Intermediate'),
+(50,18,6,'2026-05-08',NULL,8,'Intermediate'),
+(51,18,1,'2026-05-12',9,50,'Resistant'),
+(52,18,4,'2026-05-20',23,1,'Susceptible'),
+(53,19,6,'2026-05-15',NULL,1,'Susceptible'),
+(54,19,2,'2026-05-25',10,34,'Resistant'),
+(55,19,7,'2026-05-30',22,2,'Susceptible'),
+(56,20,3,'2026-05-18',22,2,'Susceptible'),
+(57,20,1,'2026-05-28',19,3,'Susceptible'),
+(58,21,7,'2026-06-02',24,1,'Susceptible'),
+(59,21,3,'2026-06-05',12,20,'Resistant'),
+(60,21,8,'2026-06-12',23,2,'Susceptible'),
+(61,22,8,'2026-06-15',17,16,'Resistant'),
+(62,22,6,'2026-06-20',NULL,16,'Resistant'),
+(63,22,7,'2026-06-28',23,1,'Susceptible'),
+(64,9,6,'2026-04-15',NULL,2,'Susceptible'),
+(65,7,8,'2026-03-12',21,4,'Intermediate'),
+(66,2,7,'2026-04-02',23,1,'Susceptible');
+
+-- Expansion (Oct 14): 10 more adverse events (IDs 9-18). Meropenem has none on purpose
+INSERT INTO "adverse_events" ("adverse_event_id", "patient_id", "drug_id", "event_type", "date_occurred")
+VALUES
+(9,12,2,'Tendon pain','2026-04-10'),
+(10,13,6,'Nephrotoxicity','2026-04-14'),
+(11,13,5,'Ototoxicity','2026-05-06'),
+(12,17,6,'Infusion reaction','2026-05-04'),
+(13,17,8,'Thrombocytopenia','2026-05-14'),
+(14,21,8,'Nausea','2026-06-13'),
+(15,19,2,'Photosensitivity','2026-05-27'),
+(16,14,1,'Skin rash','2026-05-03'),
+(17,15,4,'Diarrhea','2026-04-22'),
+(18,21,3,'GI upset','2026-06-06');
+
+
+CREATE VIEW "high_risk_patients" AS 
+SELECT "patients"."patient_id","patients"."name",COUNT("outcomes"."outcome_id") AS 'resistant_count'
+FROM "patients"
+JOIN "outcomes" ON "outcomes"."patient_id" = "patients"."patient_id" 
+WHERE "outcomes"."result" = 'Resistant'
+GROUP BY "patients"."patient_id"
+HAVING "resistant_count" >= 2;

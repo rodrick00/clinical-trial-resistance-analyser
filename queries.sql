@@ -1,4 +1,13 @@
---Core analytical queries run against clinical_trial.db
+-- Core analytical queries run against clinical_trial.db
+-- Build the database first with:  python setup_database.py
+-- Contents:
+--   Query 1a/1b   : Drug X to Y (resistance, then a switch)   <- centerpiece
+--   Query 2       : Success rate per drug
+--   Query 3       : Adverse events per drug
+--   Query 4       : Success rate by age group
+--   Query 5       : Adverse events and times given, per drug
+--   Query 6       : Outcome distribution
+--   View          : high_risk_patients (created in schema.sql)
 
 -- Query 1a: Drug X to Y query, step 1 (no date filter)
 -- Finds every patient who was resistant to one drug and later has a
@@ -56,13 +65,40 @@ LEFT JOIN "adverse_events" ON "adverse_events"."drug_id" = "drugs"."drug_id"
 GROUP BY "drugs"."drug_id"
 ORDER BY "adverse_event_count" DESC;
 
+-- Query 4: Success rate by age group
+-- Each outcome gets a pile label (Under 40 / 40 and over) with CASE, then
+-- GROUP BY splits the outcomes into those piles. COUNT(*) counts the tests in
+-- each pile; SUM(CASE ...) counts the Susceptible ones; ROUND(100.0 * ...)
+-- turns that into a percentage.
+SELECT CASE WHEN "patients"."age" < 40 THEN 'Under 40' ELSE '40 and over' END AS 'age_group', COUNT(*) AS 'total_outcomes',
+SUM(CASE WHEN "outcomes"."result" = 'Susceptible' THEN 1 ELSE 0 END) AS 'successes',
+ROUND(100.0 * SUM(CASE WHEN "outcomes"."result" = 'Susceptible' THEN 1 ELSE 0 END) / COUNT(*), 1) AS 'success_rate'
+FROM "outcomes"
+JOIN "patients" ON "patients"."patient_id" = "outcomes"."patient_id"
+GROUP BY "age_group"
+ORDER BY "age_group" DESC;
+
+-- Query 5: Adverse event counts per drug, next to how many times each drug was given
+-- Subqueries are used because joining outcomes AND adverse_events in one query
+-- multiplies the rows (e.g. 12 tests x 5 events = 60) and inflates the counts.
+-- This query only returns the two counts. The adverse event RATE (events divided by
+-- times given, as a percentage) is worked out afterwards in analysis.py.
+SELECT "drugs"."name" AS 'drug_name',
+    (SELECT COUNT(*) FROM "outcomes"
+    WHERE "outcomes"."drug_id" = "drugs"."drug_id" ) AS 'times_given',
+    (SELECT COUNT(*) FROM "adverse_events"
+    WHERE "adverse_events"."drug_id" = "drugs"."drug_id") AS 'adverse_event_count'
+FROM "drugs";
+
+-- Query 6: Outcome distribution (used for Plot 2, the pie chart)
+-- Counts how many outcomes in the whole dataset were Resistant, Intermediate
+-- or Susceptible.
+SELECT "result", COUNT(*) AS 'count'
+FROM "outcomes"
+GROUP BY "result";
+
 -- View: high_risk_patients
--- Anywhere in the project from here on, "SELECT * FROM
--- high_risk_patients" replaces retyping this whole block.
-CREATE VIEW "high_risk_patients" AS 
-SELECT "patients"."patient_id","patients"."name",COUNT(*) AS 'resistant_count'
-FROM "patients"
-JOIN "outcomes" ON "outcomes"."patient_id" = "patients"."patient_id"
-WHERE "outcomes"."result" = 'Resistant'
-GROUP BY "patients"."patient_id"
-HAVING COUNT(*)>=2;
+-- Patients with 2 or more Resistant results (a simple multidrug-resistance alert).
+-- The view itself is created in schema.sql, so it is rebuilt together with the
+-- database. Once the database exists, query it like a table:
+SELECT * FROM "high_risk_patients";
